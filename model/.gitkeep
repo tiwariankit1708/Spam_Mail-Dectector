@@ -1,0 +1,9 @@
+# Place your model files here:
+#
+#   vectorizer.joblib   — your fitted TfidfVectorizer / CountVectorizer
+#   classifier.joblib   — your fitted classifier (LogisticRegression, NaiveBayes, etc.)
+#
+# Save them from your training notebook with:
+#   import joblib
+#   joblib.dump(vectorizer, "model/vectorizer.joblib")
+#   joblib.dump(clf,        "model/classifier.joblib")

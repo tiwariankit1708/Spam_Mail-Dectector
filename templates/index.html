@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="AI-powered Spam Mail Detection — instantly classify any email as Spam or Ham." />
+  <title>Spam Shield · AI Mail Detector</title>
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+
+  <!-- ── Animated background orbs ──────────────────────────────────────── -->
+  <div class="bg-orb orb-1" aria-hidden="true"></div>
+  <div class="bg-orb orb-2" aria-hidden="true"></div>
+  <div class="bg-orb orb-3" aria-hidden="true"></div>
+
+  <!-- ── Header ─────────────────────────────────────────────────────────── -->
+  <header class="site-header">
+    <div class="header-inner">
+      <div class="logo">
+        <span class="logo-icon">🛡️</span>
+        <span class="logo-text">Spam<span class="accent">Shield</span></span>
+      </div>
+      <span class="badge">AI-Powered</span>
+    </div>
+  </header>
+
+  <!-- ── Main ───────────────────────────────────────────────────────────── -->
+  <main class="main">
+
+    <!-- Hero -->
+    <section class="hero">
+      <h1 class="hero-title">
+        Detect Spam.<br />
+        <span class="hero-gradient">Instantly.</span>
+      </h1>
+      <p class="hero-subtitle">
+        Paste any email below and our trained ML model will classify it as
+        <strong>Spam</strong> or <strong>Ham</strong> in milliseconds.
+      </p>
+    </section>
+
+    <!-- Prediction Card -->
+    <section class="card" id="predict-card">
+
+      <!-- Text Input -->
+      <div class="field-group">
+        <label for="email-input" class="field-label">Email Content</label>
+        <textarea
+          id="email-input"
+          class="email-textarea"
+          placeholder="Paste the full email body here — subject line, body text, links…"
+          rows="10"
+          spellcheck="false"
+        ></textarea>
+        <div class="char-count"><span id="char-count">0</span> characters</div>
+      </div>
+
+      <!-- Action Row -->
+      <div class="action-row">
+        <button id="clear-btn" class="btn btn-ghost" type="button">Clear</button>
+        <button id="predict-btn" class="btn btn-primary" type="button">
+          <span class="btn-text">Analyse Email</span>
+          <span class="btn-spinner" aria-hidden="true"></span>
+        </button>
+      </div>
+
+      <!-- Result Panel (hidden until prediction) -->
+      <div id="result-panel" class="result-panel" role="status" aria-live="polite" hidden>
+        <div class="result-icon" id="result-icon" aria-hidden="true"></div>
+        <div class="result-content">
+          <p class="result-verdict" id="result-verdict">—</p>
+          <p class="result-sub" id="result-sub">—</p>
+        </div>
+        <div class="result-bar-wrap">
+          <div class="result-bar" id="result-bar"></div>
+        </div>
+        <p class="result-conf" id="result-conf"></p>
+      </div>
+
+    </section>
+
+    <!-- Info Cards -->
+    <section class="info-grid">
+      <div class="info-card">
+        <span class="info-icon">⚡</span>
+        <h3>Real-time</h3>
+        <p>Instant predictions powered by a pre-trained ML classifier.</p>
+      </div>
+      <div class="info-card">
+        <span class="info-icon">🧹</span>
+        <h3>Pre-processed</h3>
+        <p>URLs, punctuation and noise are stripped before inference.</p>
+      </div>
+      <div class="info-card">
+        <span class="info-icon">🔌</span>
+        <h3>Pluggable</h3>
+        <p>Swap in any scikit-learn model — NaiveBayes, SVM, or a neural net.</p>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ── Footer ─────────────────────────────────────────────────────────── -->
+  <footer class="site-footer">
+    <p>Spam Shield &copy; 2025 &nbsp;·&nbsp; ML-powered classification</p>
+  </footer>
+
+  <!-- ── JavaScript ─────────────────────────────────────────────────────── -->
+  <script>
+    const emailInput  = document.getElementById("email-input");
+    const charCount   = document.getElementById("char-count");
+    const predictBtn  = document.getElementById("predict-btn");
+    const clearBtn    = document.getElementById("clear-btn");
+    const resultPanel = document.getElementById("result-panel");
+    const resultIcon  = document.getElementById("result-icon");
+    const resultVerdict = document.getElementById("result-verdict");
+    const resultSub   = document.getElementById("result-sub");
+    const resultBar   = document.getElementById("result-bar");
+    const resultConf  = document.getElementById("result-conf");
+
+    // ── Live character counter ────────────────────────────────────────────
+    emailInput.addEventListener("input", () => {
+      charCount.textContent = emailInput.value.length.toLocaleString();
+    });
+
+    // ── Clear button ─────────────────────────────────────────────────────
+    clearBtn.addEventListener("click", () => {
+      emailInput.value = "";
+      charCount.textContent = "0";
+      resultPanel.hidden = true;
+      resultPanel.className = "result-panel";
+    });
+
+    // ── Predict button ────────────────────────────────────────────────────
+    predictBtn.addEventListener("click", async () => {
+      const text = emailInput.value.trim();
+      if (!text) {
+        shakeTextarea();
+        return;
+      }
+
+      setLoading(true);
+
+      try {
+        const response = await fetch("/predict", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text }),
+        });
+
+        if (!response.ok) {
+          const err = await response.json().catch(() => ({}));
+          throw new Error(err.detail || `Server error: ${response.status}`);
+        }
+
+        const data = await response.json();
+        showResult(data.label, data.confidence);
+
+      } catch (error) {
+        showError(error.message);
+      } finally {
+        setLoading(false);
+      }
+    });
+
+    // ── Allow Ctrl+Enter to submit ────────────────────────────────────────
+    emailInput.addEventListener("keydown", (e) => {
+      if (e.ctrlKey && e.key === "Enter") predictBtn.click();
+    });
+
+    // ── Helpers ───────────────────────────────────────────────────────────
+    function setLoading(loading) {
+      predictBtn.disabled = loading;
+      predictBtn.classList.toggle("loading", loading);
+    }
+
+    function showResult(label, confidence) {
+      const isSpam = label === "Spam";
+      const pct    = Math.round(confidence * 100);
+
+      resultPanel.hidden = false;
+      // Reset then trigger reflow for animation replay
+      resultPanel.className = "result-panel";
+      void resultPanel.offsetWidth;
+      resultPanel.classList.add(isSpam ? "is-spam" : "is-ham", "slide-in");
+
+      resultIcon.textContent    = isSpam ? "🚫" : "✅";
+      resultVerdict.textContent = isSpam ? "SPAM" : "HAM";
+      resultSub.textContent     = isSpam
+        ? "This email looks like spam. Exercise caution!"
+        : "This email appears legitimate. Safe to read.";
+
+      // Animate confidence bar
+      resultBar.style.width = "0%";
+      setTimeout(() => { resultBar.style.width = pct + "%"; }, 50);
+      resultConf.textContent = `Confidence: ${pct}%`;
+    }
+
+    function showError(message) {
+      resultPanel.hidden = false;
+      resultPanel.className = "result-panel is-error slide-in";
+      resultIcon.textContent    = "⚠️";
+      resultVerdict.textContent = "Error";
+      resultSub.textContent     = message;
+      resultBar.style.width     = "0%";
+      resultConf.textContent    = "";
+    }
+
+    function shakeTextarea() {
+      emailInput.classList.remove("shake");
+      void emailInput.offsetWidth;
+      emailInput.classList.add("shake");
+      emailInput.focus();
+    }
+  </script>
+
+</body>
+</html>
